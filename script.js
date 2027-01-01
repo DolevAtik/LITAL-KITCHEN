@@ -149,9 +149,6 @@ function renderMenu() {
 
             let imageHtml = item.image ? `<img src="${item.image}" class="item-image" alt="${item.name}" loading="lazy" onerror="this.style.display='none'">` : '';
             let descriptionHtml = item.description ? `<p class="item-description">${item.description}</p>` : '';
-            let dealExcludedHtml = category.categoryId === 'salads' && isExcludedFromDeal(item.name)
-                ? '<p class="deal-excluded-note">* לא כלול במבצע 6 סלטים ב-100</p>'
-                : '';
 
             let optionsHtml = '<div class="price-options">';
             item.options.forEach((opt, idx) => {
@@ -192,7 +189,6 @@ function renderMenu() {
                         <span class="item-name">${item.name}</span>
                     </div>
                     ${descriptionHtml}
-                    ${dealExcludedHtml}
                     ${optionsHtml}
                 </div>
             `;
@@ -459,84 +455,8 @@ function addCustomizedToCart() {
     currentCustomizingItem = null;
 }
 
-/** Normalize volume labels (מ"ל vs מ״ל, spacing) for deal matching */
-function normalizeVolumeLabel(label) {
-    return String(label || '')
-        .replace(/[\u05F3\u05F4״''"]/g, '"')
-        .replace(/\u00A0/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-}
-
-function isSalad250ml(optionLabel) {
-    const n = normalizeVolumeLabel(optionLabel).replace(/\s/g, '');
-    if (!/^250/.test(n)) return false;
-    if (/500/.test(n)) return false;
-    // מ"ל, מ״ל, or truncated labels like "250 מ" (missing ל)
-    return /מ/.test(n);
-}
-
-/** Fried pepper and fried eggplant are not part of the 6-for-100 deal */
-function isExcludedFromDeal(itemName) {
-    const name = String(itemName || '');
-    return name.includes('מטוגן') && (name.includes('פלפל') || name.includes('חציל'));
-}
-
 function calculateTotal() {
-    let total = 0;
-    let salads250Items = [];
-
-    Object.values(cart).forEach(item => {
-        if (item.categoryId === 'salads' && isSalad250ml(item.optionLabel) && !isExcludedFromDeal(item.name)) {
-            for (let i = 0; i < item.quantity; i++) {
-                salads250Items.push(item);
-            }
-        } else {
-            total += item.price * item.quantity;
-        }
-    });
-
-    // Priciest salads first — bundling the most expensive 6 first maximizes
-    // the discount, leaving the cheapest (already-inexpensive) ones unbundled.
-    salads250Items.sort((a, b) => b.price - a.price);
-
-    const groupsOf6 = Math.floor(salads250Items.length / 6);
-    let totalSaved = 0;
-    let dealBundlesApplied = 0;
-
-    for (let g = 0; g < groupsOf6; g++) {
-        let groupSum = 0;
-        for (let i = g * 6; i < (g + 1) * 6; i++) {
-            groupSum += salads250Items[i].price;
-        }
-        // Never charge more than the salads would cost individually — the
-        // deal only kicks in when it actually saves the customer money.
-        const groupPrice = Math.min(groupSum, 100);
-        total += groupPrice;
-        if (groupSum > 100) {
-            totalSaved += groupSum - groupPrice;
-            dealBundlesApplied++;
-        }
-    }
-
-    const remainderStart = groupsOf6 * 6;
-    for (let i = remainderStart; i < salads250Items.length; i++) {
-        total += salads250Items[i].price;
-    }
-
-    const discountTextEl = document.getElementById('discount-text');
-    const discountAlert = document.getElementById('discount-alert');
-
-    if (dealBundlesApplied > 0) {
-        discountAlert.classList.remove('hidden');
-        discountTextEl.textContent = totalSaved > 0
-            ? `נהדר! הופעל מבצע 6 סלטים ב-100 (חסכת ${totalSaved} ₪)`
-            : `נהדר! הופעל מבצע 6 סלטים ב-100`;
-    } else {
-        discountAlert.classList.add('hidden');
-    }
-
-    return total;
+    return Object.values(cart).reduce((total, item) => total + item.price * item.quantity, 0);
 }
 
 function updateCartSummary() {

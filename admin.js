@@ -66,7 +66,7 @@ function renderProductsTable() {
     });
 }
 
-// Option Management — canonical salad labels (must match script.js deal logic)
+// Option Management — canonical salad labels
 const SALAD_SIZE_250 = '250 מ"ל';
 const SALAD_SIZE_500 = '500 מ"ל';
 
